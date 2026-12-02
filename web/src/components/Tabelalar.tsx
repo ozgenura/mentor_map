@@ -1,4 +1,4 @@
-// Durak tabelaları: Bugün ekranında metro tabelası gibi kapılar. Anonslar · PO'na ilet · Öneri / sorun.
+// Durak tabelaları: Bugün ekranında metro tabelası gibi kapılar (renkli yuvarlak içinde ikon). Anonslar · PO'na ilet · Öneri / sorun.
 // Tabelaya dokununca sohbet gibi adım adım ilerleyen bir pencere açılır (yapay zekâ değil; seçenekler).
 // Anonslar 3 gün yayında kalır; açılınca kendiliğinden "görüldü" sayılır (kimseden onay istenmez).
 // PO'na ilet: eğitmen bir programının PO'larına yazar; PO (gelen talepler) bir kez cevaplar.
@@ -69,12 +69,12 @@ function Tabelalar({ onizleme }: { onizleme: boolean }) {
           {["#F08891", "#7FA650", "#E3A008", "#5B8DEF"].map((r) => <span key={r} className="h-1.5 w-4 rounded-full" style={{ background: r }} />)}
         </span>
       </div>
-      <TabelaSatiri harf="A" renk="#F08891" ad="Anonslar" alt={sonAnons ? sonAnons.metin : "Yayında anons yok"}
+      <TabelaSatiri ikon="megafon" renk="#F08891" ad="Anonslar" alt={sonAnons ? sonAnons.metin : "Yayında anons yok"}
         rozet={yeniAnons ? `${yeniAnons} yeni` : undefined} onClick={() => setAcik("anons")} />
-      <TabelaSatiri harf="P" renk="#5B8DEF" ad="PO'na ilet"
+      <TabelaSatiri ikon="gonder" renk="#5B8DEF" ad="PO'na ilet"
         alt={gelen ? `${gelen} talep cevap bekliyor` : "Programla ilgili konuyu PO'na yaz"}
         rozet={okunmamis ? `${okunmamis} yeni` : undefined} onClick={() => setAcik("po")} />
-      <TabelaSatiri harf="Ö" renk="#E3A008" ad="Öneri / sorun" alt="Mentor Map'i geliştirmemize yardım et" onClick={() => setAcik("oneri")} son />
+      <TabelaSatiri ikon="ampul" renk="#E3A008" ad="Öneri / sorun" alt="Mentor Map'i geliştirmemize yardım et" onClick={() => setAcik("oneri")} son />
       {acik === "anons" && <AnonsPenceresi anonslar={anonslar} onKapat={() => setAcik(null)} />}
       {acik === "po" && <PoPenceresi talepler={talepler} onKapat={() => setAcik(null)} />}
       {acik === "oneri" && <GeriBildirimFormu sekme="bugun" onKapat={() => setAcik(null)} />}
@@ -82,14 +82,14 @@ function Tabelalar({ onizleme }: { onizleme: boolean }) {
   );
 }
 
-function TabelaSatiri({ harf, renk, ad, alt, rozet, onClick, son = false }: {
-  harf: string; renk: string; ad: string; alt: string; rozet?: string; onClick: () => void; son?: boolean;
+function TabelaSatiri({ ikon, renk, ad, alt, rozet, onClick, son = false }: {
+  ikon: string; renk: string; ad: string; alt: string; rozet?: string; onClick: () => void; son?: boolean;
 }) {
   return (
     <button onClick={onClick}
       className={`group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-yesil-acik ${son ? "" : "border-b border-yesil-cizgi"}`}>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-baslik text-[15px] font-bold text-yesil ring-2 ring-white/80"
-        style={{ background: renk }}>{harf}</span>
+        style={{ background: renk }}><Ikon ad={ikon} boyut={18} /></span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="font-baslik text-[17px] font-bold leading-tight tracking-tight">{ad}</span>
         <span className="truncate text-xs text-yesil-soluk">{alt}</span>
@@ -102,15 +102,15 @@ function TabelaSatiri({ harf, renk, ad, alt, rozet, onClick, son = false }: {
 
 /* ---------- pencere iskeleti ---------- */
 
-function TabelaPenceresi({ harf, renk, ad, onKapat, kirli = false, children }: {
-  harf: string; renk: string; ad: string; onKapat: () => void; kirli?: boolean; children: React.ReactNode;
+function TabelaPenceresi({ ikon, renk, ad, onKapat, kirli = false, children }: {
+  ikon: string; renk: string; ad: string; onKapat: () => void; kirli?: boolean; children: React.ReactNode;
 }) {
   return (
     <Pencere etiket={ad} onKapat={onKapat} kirli={kirli} dis="fixed inset-0 z-50 flex items-end justify-center bg-murekkep/40 sm:items-center"
       className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[28px] bg-zemin text-murekkep sm:rounded-[28px]">
       <div className="flex items-center gap-3 bg-yesil px-5 py-4 text-white">
         <span className="flex h-10 w-10 items-center justify-center rounded-full font-baslik text-base font-bold text-yesil ring-2 ring-white/80"
-          style={{ background: renk }}>{harf}</span>
+          style={{ background: renk }}><Ikon ad={ikon} boyut={20} /></span>
         <span className="flex-1 font-baslik text-xl font-bold tracking-tight">{ad}</span>
         <button type="button" onClick={onKapat} aria-label="Kapat" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10"><Ikon ad="kapat" boyut={18} /></button>
       </div>
@@ -180,7 +180,7 @@ function AnonsPenceresi({ anonslar, onKapat }: { anonslar: Anons[]; onKapat: () 
     if (idler.length) api.anonsGorduk(idler).then(() => qc.invalidateQueries({ queryKey: ["anonslar"] })).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <TabelaPenceresi harf="A" renk="#F08891" ad="Anonslar" onKapat={onKapat}>
+    <TabelaPenceresi ikon="megafon" renk="#F08891" ad="Anonslar" onKapat={onKapat}>
       {anonslar.length === 0 && <Balon>Şu an yayında anons yok 🚇</Balon>}
       {anonslar.map((a) => (
         <article key={a.id} className="flex flex-col gap-2 rounded-2xl bg-white p-4">
@@ -277,7 +277,7 @@ function PoPenceresi({ talepler, onKapat }: { talepler: Talep[]; onKapat: () => 
   const benim = talepler.filter((t) => t.benim);
 
   return (
-    <TabelaPenceresi harf="P" renk="#5B8DEF" ad="PO'na ilet" onKapat={onKapat} kirli={!!metin.trim() && !gitti}>
+    <TabelaPenceresi ikon="gonder" renk="#5B8DEF" ad="PO'na ilet" onKapat={onKapat} kirli={!!metin.trim() && !gitti}>
       {gelen.length > 0 && <>
         <h3 className="px-1 text-xs font-bold uppercase tracking-wide text-soluk">Gelen talepler</h3>
         {gelen.map((t) => <GelenTalep key={t.id} t={t} />)}
