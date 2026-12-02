@@ -45,6 +45,54 @@ export function DurakTabelalari() {
   return acik.data ? <Tabelalar onizleme={herkese.data === false} /> : null;
 }
 
+/** Bugün ekranının en üstünde: görülmemiş anons varsa belirgin bant. "Tamam" ya da açınca görülmüş sayılır ve bant kalkar;
+ *  anons 3 gün boyunca tabeladaki satırda kalmaya devam eder. */
+export function AnonsBandi() {
+  const { api } = useBaglam();
+  const qc = useQueryClient();
+  const acik = useQuery({ queryKey: ["ozellik", "tabelalar"], queryFn: () => api.ozellikAcik("tabelalar"), staleTime: 10 * 60_000 });
+  const herkese = useQuery({ queryKey: ["ozellik-herkese", "tabelalar"], queryFn: () => api.ozellikHerkeseAcik("tabelalar"),
+    enabled: !!acik.data, staleTime: 10 * 60_000 });
+  const anonslar = useQuery({ queryKey: ["anonslar"], queryFn: api.anonslar, refetchInterval: 5 * 60_000, enabled: !!acik.data });
+  const [pencere, setPencere] = useState(false);
+  const [kapatilan, setKapatilan] = useState<number[]>([]);
+  const yeni = (anonslar.data ?? []).filter((a) => !a.gordum && !a.benim && !kapatilan.includes(a.id));
+  if (!acik.data || (!yeni.length && !pencere)) return null;
+  const a = yeni[0];
+
+  function tamam() {
+    const idler = yeni.map((x) => x.id);
+    setKapatilan((k) => [...k, ...idler]);
+    api.anonsGorduk(idler).then(() => qc.invalidateQueries({ queryKey: ["anonslar"] })).catch(() => {});
+  }
+
+  return (
+    <>
+      {a && (
+        <section aria-label="Yeni anons" role="status"
+          className="flex items-start gap-3 rounded-[24px] bg-mercan p-4 text-[#3A0A10] shadow-lg shadow-mercan/30 sm:gap-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-mercan-koyu sm:h-11 sm:w-11"><Ikon ad="megafon" boyut={20} /></span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold">
+              <span className="rounded-full bg-white/60 px-2 py-0.5">{a.kod ? `${a.kod} hattı` : "Tüm hatlar"}</span>
+              <span>{a.yazan} · {gorece(a.olusturma)}</span>
+              {herkese.data === false && <span className="rounded bg-white/60 px-1.5 py-0.5 text-mercan-koyu">Önizleme</span>}
+            </span>
+            <p className="whitespace-pre-line font-baslik text-[17px] font-bold leading-snug [overflow-wrap:anywhere]">{a.metin}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button onClick={tamam} className="h-10 rounded-[14px] bg-[#3A0A10] px-5 text-sm font-bold text-white">Tamam</button>
+              {yeni.length > 1 && (
+                <button onClick={() => setPencere(true)} className="h-10 rounded-[14px] bg-white/60 px-4 text-sm font-bold">+{yeni.length - 1} anons daha</button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+      {pencere && <AnonsPenceresi anonslar={anonslar.data ?? []} onKapat={() => setPencere(false)} />}
+    </>
+  );
+}
+
 function Tabelalar({ onizleme }: { onizleme: boolean }) {
   const { anonslar, talepler } = useTabelaVerisi();
   // Bildirime dokunulunca (?tabela=anons | po) ilgili tabela açılır.

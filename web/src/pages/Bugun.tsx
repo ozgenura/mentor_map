@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { DurakTabelalari } from "../components/Tabelalar";
+import { AnonsBandi, DurakTabelalari } from "../components/Tabelalar";
 import { SayfaUstu } from "../components/Kabuk";
 import { Baslik, BootcampEtiketi, Bos, Ikon, Kart, Rozet, Sayac, Segment } from "../components/ui";
 import { gosterim, useBaglam, type SaatModu } from "../lib/baglam";
@@ -48,6 +48,7 @@ export function Bugun() {
       <SayfaUstu ust={gunBasligi(bugunTR())} baslik={baslik} sag={<div className="hidden lg:block"><SaatSecici /></div>} />
       <div className="px-5 pt-4 lg:hidden"><SaatSecici /></div>
 
+      <div className="mt-4 px-3 empty:hidden lg:mt-6 lg:px-10"><AnonsBandi /></div>
       <div className="mt-4 grid gap-6 px-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:px-10">
         <div className="flex min-w-0 flex-col gap-6 lg:order-2">
           {sira ? <SiradakiKart o={sira} /> : <Bos>Yaklaşan oturum yok.</Bos>}
