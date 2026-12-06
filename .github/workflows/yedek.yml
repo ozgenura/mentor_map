@@ -26,7 +26,8 @@ jobs:
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             echo "::error::SUPABASE_URL ya da SUPABASE_ANON_KEY secret'ı tanımlı değil"; exit 1
           fi
-          curl -fsS "$SUPABASE_URL/rest/v1/" -H "apikey: $SUPABASE_ANON_KEY" -o /dev/null
+          # /rest/v1/ kökü artık yalnızca gizli anahtarla açılıyor (anon ile 401); auth sağlık ucu herkese açık bir istektir.
+          curl -fsS "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY" -o /dev/null
 
   yedek:
     runs-on: ubuntu-latest
@@ -58,7 +59,7 @@ jobs:
             sh -c 'pg_dump "$PGURL" --schema=public --no-owner -Fc -f /out/mentormap.dump'
           printf '%s' "$YEDEK_PAROLASI" | gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 -o mentormap.dump.gpg mentormap.dump
-          shred -u mentormap.dump
+          sudo shred -u mentormap.dump   # döküm konteynerde root olarak yazıldı
           ls -l mentormap.dump.gpg
       - name: Şifreli yedeği yükle
         if: steps.gun.outputs.al == '1'
