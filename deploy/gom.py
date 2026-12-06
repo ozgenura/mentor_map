@@ -37,7 +37,7 @@ export default {{
       "cache-control": uzun ? "public, max-age=31536000, immutable" : "no-cache",
       "x-content-type-options": "nosniff",
       "content-security-policy": CSP,
-      "x-frame-options": "SAMEORIGIN",  # yalnızca kendi telefon.html sunum sayfası çerçeveler
+      "x-frame-options": "SAMEORIGIN",  // yalnızca kendi telefon.html sunum sayfası çerçeveler
       "referrer-policy": "strict-origin-when-cross-origin",
       "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
       "strict-transport-security": "max-age=31536000; includeSubDomains",
