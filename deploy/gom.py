@@ -13,7 +13,7 @@ for d, _, fs in os.walk(kok):
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
        "font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data:; "
        "connect-src 'self' https://*.supabase.co wss://*.supabase.co; manifest-src 'self'; worker-src 'self'; "
-       "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'")
+       "frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'")
 js = f"""const CSP = {json.dumps(CSP)};
 const F = {json.dumps(dosyalar)};
 const cache = new Map();
@@ -37,7 +37,7 @@ export default {{
       "cache-control": uzun ? "public, max-age=31536000, immutable" : "no-cache",
       "x-content-type-options": "nosniff",
       "content-security-policy": CSP,
-      "x-frame-options": "DENY",
+      "x-frame-options": "SAMEORIGIN",  # yalnızca kendi telefon.html sunum sayfası çerçeveler
       "referrer-policy": "strict-origin-when-cross-origin",
       "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
       "strict-transport-security": "max-age=31536000; includeSubDomains",

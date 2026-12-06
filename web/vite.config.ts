@@ -25,6 +25,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
+        navigateFallbackDenylist: [/^\/telefon\.html/],  // sunum sayfası (telefon çerçevesi)
         importScripts: ["push-sw.js"],  // anlık bildirim (push) dinleyicileri
         runtimeCaching: [
           {
