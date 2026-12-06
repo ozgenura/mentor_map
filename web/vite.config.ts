@@ -5,6 +5,8 @@ import { VitePWA } from "vite-plugin-pwa";
 export default defineConfig({
   plugins: [
     react(),
+    // Her derlemede index.html değişsin: önbellekteki kopya (ve onunla saklanan eski güvenlik başlıkları) yenilenir.
+    { name: "surum-damgasi", transformIndexHtml: (html) => html.replace("</head>", `<meta name="surum" content="${new Date().toISOString()}"></head>`) },
     VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg", "apple-touch-icon.png", "demo-data.json", "miuul-alab.png", "push-sw.js"],
@@ -25,7 +27,8 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: "/index.html",
-        navigateFallbackDenylist: [/^\/telefon\.html/],  // sunum sayfası (telefon çerçevesi)
+        // Sunum sayfası ve onun çerçevesi (?cerceve=) önbellekten değil sunucudan gelir: çerçeve izni güncel başlıkla gelsin.
+        navigateFallbackDenylist: [/^\/telefon\.html/, /[?&]cerceve=/],
         importScripts: ["push-sw.js"],  // anlık bildirim (push) dinleyicileri
         runtimeCaching: [
           {
