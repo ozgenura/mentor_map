@@ -133,7 +133,7 @@ def test_deneme_bildirimi(hat):
     db = hat
     with as_user(db, CAN):
         db.execute("select push_deneme()")
-    assert kuyruk(db) == [("Can Yıldız", "🚇 Mentor Map")]
+    assert kuyruk(db) == [("Can Yıldız", "🚇 Bildirimler açık")]
 
 
 def test_ozellik_kapaliyken_yalnizca_yonetici(hat):

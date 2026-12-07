@@ -2,7 +2,7 @@
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { govde: e.data ? e.data.text() : "" }; }
-  e.waitUntil(self.registration.showNotification(d.baslik || "Mentor Map", {
+  e.waitUntil(self.registration.showNotification(d.baslik || "Yeni bildirim", {
     body: d.govde || "", icon: "/pwa-192.png", badge: "/pwa-192.png", tag: d.etiket, lang: "tr",
     data: { url: d.url || "/" },
   }));
