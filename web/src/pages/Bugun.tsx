@@ -50,7 +50,7 @@ export function Bugun() {
       <div className="px-5 pt-4 lg:hidden"><SaatSecici /></div>
 
       <div className="mt-4 px-3 empty:hidden lg:mt-6 lg:px-10"><AnonsBandi /></div>
-      <div className="mt-4 grid gap-6 px-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:px-10">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 px-3 lg:mt-6 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:px-10">
         <div className="flex min-w-0 flex-col gap-6 lg:order-2">
           {sira ? <SiradakiKart o={sira} /> : <Bos>Yaklaşan oturum yok.</Bos>}
           <DurakTabelalari />
