@@ -10,10 +10,18 @@
  * Her bootcamp sekmesindeki her oturum grubunun kalıcı kimliği gizli T, U, V sütunlarında; Genel'de I sütununda.
  * Her bootcamp sekmesinin üstünde dönemin Zoom linki (B5) ve materyal linki (B6) durur; yeni dönemde yenisi yazılır.
  * Gönderen kişi Google hesabından tanınır: yönetici her sekmeyi, PO yalnızca kendi bootcamp'ini gönderebilir.
+ *
+ * Otomatik gönderim (yönetici, bir kez: Mentor Map → Otomatik gönderimi aç): şablonda bir değişiklik olunca,
+ * düzenleme 3 dakika durulduktan sonra program yöneticinin hesabıyla kendiliğinden gönderilir (5 dakikada bir bakılır).
+ * Hatalı satırlar atlanır; onay gerektiren büyük değişiklik (toplu silme, dönemi değiştirmeden tarihleri kaydırma)
+ * gönderilmez, bekletilir. Her denemenin sonucu "_Mentor Map günlüğü" sekmesine yazılır; sorun olursa yönetici
+ * bir kez e-posta alır. Acil durumda menüden Gönder her zaman çalışır.
  */
 
 const ADRES = 'https://SUPABASE_PROJE_REF.supabase.co/functions/v1/sablon-senkron';
-const BETIK_SURUMU = 5;
+const BETIK_SURUMU = 6;
+const SESSIZLIK_MS = 3 * 60 * 1000;                  // son düzenlemeden sonra beklenen süre
+const GUNLUK = '_Mentor Map günlüğü';                  // "_" ile başlayan sekmeler okunmaz
 const ILK_SATIR = 10;                                  // bootcamp sekmelerinde ilk hafta satırı
 const GRUPLAR = [['A', 4], ['B', 9], ['C', 14]];        // grup harfi, Tarih sütunu (D, I, N); ardından Saat, Tür, Konu, Eğitmen(ler)
 const ID_SUTUN = { A: 20, B: 21, C: 22 };               // T, U, V
@@ -34,6 +42,8 @@ function onOpen() {
     .addItem('Durumu yenile (programı değiştirmez)', 'durumuYenile')
     .addSeparator()
     .addItem('Sekme korumalarını kur (yönetici)', 'korumalariKur')
+    .addItem('Otomatik gönderimi aç (yönetici)', 'otomatikAc')
+    .addItem('Otomatik gönderimi kapat', 'otomatikKapat')
     .addItem('Bağlantıyı kur', 'baglantiKur')
     .addToUi();
 }
@@ -197,33 +207,57 @@ function onizle() { gonder(true, false, false); }
 function gonderMenu() { gonder(false, false, true); }
 function durumuYenile() { gonder(true, false, true); }
 
+// Şablonu okur, gönderir; gönderimse kimlikleri ve uygulamadaki değişiklikleri şablona işler.
+// Arayüz göstermez: menü de otomatik gönderim de bunu kullanır. Aynı anda iki gönderim olmasın diye belge kilidi alır.
+function gonderCekirdek(onizleme, onay, durumYaz, gonderen) {
+  const kilit = LockService.getDocumentLock();
+  if (!kilit.tryLock(30000)) return { kod: 423, veri: { hata: 'Başka bir gönderim sürüyor; birazdan tekrar deneyin.' } };
+  try {
+    if (!onizleme) PropertiesService.getDocumentProperties().deleteProperty('KIRLI'); // gönderim sırasındaki düzenleme yeniden işaretler
+    const okunan = oku();
+    let y;
+    try {
+      y = istek('post', {
+        betik_surumu: BETIK_SURUMU, onizleme: onizleme, onay: onay,
+        gonderen: gonderen, kaynak: SpreadsheetApp.getActive().getName(), sekmeler: okunan.sekmeler
+      });
+    } catch (e) {
+      y = { kod: 0, veri: { hata: 'Mentor Map\'e ulaşılamadı: ' + e.message } };
+    }
+    if (y.kod !== 200) return y;
+    const s = y.veri.sonuc;
+    if (!onizleme) {
+      // devralınan oturumlar: şablondaki kimlik Mentor Map'teki oturumun kimliğiyle değiştirilir
+      (s.kimlik_degisimleri || []).forEach(function (k) {
+        const h = okunan.hucre[k.eski];
+        if (h) SpreadsheetApp.getActive().getSheetByName(h[0]).getRange(h[1], h[2]).setValue(k.yeni);
+      });
+    }
+    // Aşama C: uygulamada değiştirilen tarih/saat/tür/konu/eğitmen şablondaki hücrelere yazılır (Gönder ve Durumu yenile).
+    // Sunucu yalnızca şablonda son gönderimden beri değişmemiş alanları gönderir; PO'nun göndermediği düzenleme ezilmez.
+    y.yazilan = (!onizleme || durumYaz) ? geriYaz(okunan, s.geri_yazim || []) : 0;
+    if (durumYaz) durumlariYaz(okunan, s);
+    return y;
+  } finally {
+    kilit.releaseLock();
+  }
+}
+
 // onizleme: veritabanına yazılmaz. durumYaz: dönen durum ve ek oturumlar sekmelere yazılır.
 function gonder(onizleme, onay, durumYaz) {
   const ui = SpreadsheetApp.getUi();
-  const okunan = oku();
-  const y = istek('post', {
-    betik_surumu: BETIK_SURUMU, onizleme: onizleme, onay: onay,
-    gonderen: Session.getActiveUser().getEmail(), kaynak: SpreadsheetApp.getActive().getName(),
-    sekmeler: okunan.sekmeler
-  });
+  const y = gonderCekirdek(onizleme, onay, durumYaz, Session.getActiveUser().getEmail());
   if (y.kod === 409 && y.veri.onay_gerekli) {
     const cevap = ui.alert('Onay gerekiyor', y.veri.hata + '\n\nYine de devam edilsin mi?', ui.ButtonSet.YES_NO);
     if (cevap === ui.Button.YES) gonder(onizleme, true, durumYaz);
     return;
   }
   if (y.kod !== 200) { ui.alert('Mentor Map', 'Gönderilemedi: ' + (y.veri.hata || y.kod), ui.ButtonSet.OK); return; }
-  const s = y.veri.sonuc;
+  const s = y.veri.sonuc, yazilan = y.yazilan;
   if (!onizleme) {
-    // devralınan oturumlar: şablondaki kimlik Mentor Map'teki oturumun kimliğiyle değiştirilir
-    (s.kimlik_degisimleri || []).forEach(function (k) {
-      const h = okunan.hucre[k.eski];
-      if (h) SpreadsheetApp.getActive().getSheetByName(h[0]).getRange(h[1], h[2]).setValue(k.yeni);
-    });
+    PropertiesService.getDocumentProperties().deleteProperty('BEKLEYEN');
+    gunlugeYaz('Gönderildi (elle)', ozetSatiri(s));
   }
-  // Aşama C: uygulamada değiştirilen tarih/saat/tür/konu/eğitmen şablondaki hücrelere yazılır (Gönder ve Durumu yenile).
-  // Sunucu yalnızca şablonda son gönderimden beri değişmemiş alanları gönderir; PO'nun göndermediği düzenleme ezilmez.
-  const yazilan = (!onizleme || durumYaz) ? geriYaz(okunan, s.geri_yazim || []) : 0;
-  if (durumYaz) durumlariYaz(okunan, s);
   if (durumYaz && onizleme) {
     ui.alert('Durum yenilendi', (s.durumlar || []).length + ' oturumun durumu ve ' +
       (s.ek_oturumlar || []).reduce(function (t, e) { return t + e.oturumlar.length; }, 0) +
@@ -234,6 +268,115 @@ function gonder(onizleme, onay, durumYaz) {
   ui.alert(onizleme ? 'Önizleme (hiçbir şey yazılmadı)' : 'Gönderildi', ozetMetni(s) +
     (onizleme ? ((s.geri_yazim || []).length ? '\n\nGönderince uygulamadaki ' + s.geri_yazim.length + ' oturumun değişikliği şablona yazılacak.' : '')
               : (yazilan ? '\n\nUygulamadaki ' + yazilan + ' oturumun değişikliği şablona yazıldı.' : '')), ui.ButtonSet.OK);
+}
+
+// ---------------------------------------------------------------- otomatik gönderim
+
+function otomatikAc() {
+  const ui = SpreadsheetApp.getUi();
+  if (!PropertiesService.getDocumentProperties().getProperty('ANAHTAR')) { ui.alert('Önce Mentor Map → Bağlantıyı kur.'); return; }
+  const ss = SpreadsheetApp.getActive();
+  otomatikTetikleyicileriSil();
+  ScriptApp.newTrigger('degisti').forSpreadsheet(ss).onEdit().create();
+  ScriptApp.newTrigger('degisti').forSpreadsheet(ss).onChange().create();
+  ScriptApp.newTrigger('zamanli').timeBased().everyMinutes(5).create();
+  gunlugeYaz('Otomatik gönderim açıldı', 'Açan: ' + Session.getEffectiveUser().getEmail());
+  ui.alert('Otomatik gönderim açık',
+    'Şablonda bir değişiklik olunca, düzenleme 3 dakika durulduktan sonra program kendiliğinden Mentor Map\'e gider ' +
+    '(en geç ~8 dakika). Gönderim sizin hesabınızla yapılır; her deneme "' + GUNLUK + '" sekmesine yazılır.\n\n' +
+    'Onay gerektiren büyük değişiklikler (toplu silme, dönemi değiştirmeden tarihleri kaydırma) kendiliğinden gönderilmez; ' +
+    'size e-posta gelir, menüden Gönder ile onaylarsınız.', ui.ButtonSet.OK);
+}
+
+function otomatikKapat() {
+  otomatikTetikleyicileriSil();
+  PropertiesService.getDocumentProperties().deleteProperty('KIRLI');
+  gunlugeYaz('Otomatik gönderim kapatıldı', '');
+  SpreadsheetApp.getUi().alert('Otomatik gönderim kapatıldı. Değişiklikleri menüden Gönder ile iletin.');
+}
+
+function otomatikTetikleyicileriSil() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['degisti', 'zamanli'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+}
+
+/** Düzenleme tetikleyicisi: yalnızca "değişti" işareti koyar. Günlük sekmesindeki düzenlemeler sayılmaz. */
+function degisti(e) {
+  try { if (e && e.range && e.range.getSheet().getName() === GUNLUK) return; } catch (hata) { /* onChange'de range yok */ }
+  PropertiesService.getDocumentProperties().setProperty('KIRLI', String(Date.now()));
+}
+
+/** 5 dakikada bir: değişiklik varsa ve son düzenlemeden beri 3 dakika geçtiyse gönderir. */
+function zamanli() {
+  const props = PropertiesService.getDocumentProperties();
+  const kirli = props.getProperty('KIRLI');
+  if (!kirli || Date.now() - Number(kirli) < SESSIZLIK_MS) return;
+  const y = gonderCekirdek(false, false, true, Session.getEffectiveUser().getEmail());
+  if (y.kod === 423) { props.setProperty('KIRLI', kirli); return; }                // elle gönderim sürüyor: sonra
+  if (y.kod === 200) {
+    const s = y.veri.sonuc;
+    props.deleteProperty('BEKLEYEN');
+    gunlugeYaz(s.hata_sayisi ? 'Gönderildi, ' + s.hata_sayisi + ' satır atlandı' : 'Gönderildi', ozetSatiri(s));
+    if (s.hata_sayisi || s.acik_cakisma) uyar('Şablonda düzeltilecek satırlar var', ozetMetni(s));
+    else props.deleteProperty('SON_UYARI');
+    return;
+  }
+  if (y.kod === 409 && y.veri.onay_gerekli) {
+    // Bekletilir: bir sonraki düzenlemede yeniden denenir; onay menüden Gönder ile verilir.
+    props.setProperty('BEKLEYEN', y.veri.hata);
+    gunlugeYaz('Bekletildi: onay gerekiyor', y.veri.hata);
+    uyar('Program gönderilmedi: onay gerekiyor', y.veri.hata + '\n\nDeğişiklik bilerek yapıldıysa şablonda ' +
+      'Mentor Map → Gönder ile onaylayın. Yanlışlıkla olduysa şablonu düzeltin; düzeltince kendiliğinden gönderilir.');
+    return;
+  }
+  // Ağ ya da sunucu hatası: işaret geri konur, 5 dakika sonra yeniden denenir.
+  props.setProperty('KIRLI', kirli);
+  gunlugeYaz('Gönderilemedi, yeniden denenecek', String(y.veri.hata || y.kod));
+  if (y.kod === 403 || y.kod === 401) uyar('Program gönderilemiyor', String(y.veri.hata || y.kod));
+}
+
+function ozetSatiri(s) {
+  return (s.sekmeler || []).filter(function (x) { return x.yeni || x.guncellenen || x.devralinan || x.kalkan || x.cakisma; })
+    .map(function (x) {
+      return x.sekme + ': ' + [x.yeni && x.yeni + ' yeni', x.guncellenen && x.guncellenen + ' güncellenen',
+        x.devralinan && x.devralinan + ' devralınan', x.kalkan && x.kalkan + ' kalkan', x.cakisma && x.cakisma + ' çakışma']
+        .filter(Boolean).join(', ');
+    }).join(' · ') || 'Değişiklik yok';
+}
+
+/** Yöneticiye e-posta: aynı sorun için bir kez. */
+function uyar(konu, metin) {
+  const props = PropertiesService.getDocumentProperties();
+  const imza = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, konu + metin));
+  if (props.getProperty('SON_UYARI') === imza) return;
+  props.setProperty('SON_UYARI', imza);
+  try {
+    const ss = SpreadsheetApp.getActive();
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Mentor Map şablonu: ' + konu,
+      metin + '\n\nŞablon: ' + ss.getUrl() + '\nGeçmiş: "' + GUNLUK + '" sekmesi.');
+  } catch (e) { gunlugeYaz('E-posta gönderilemedi', e.message); }
+}
+
+/** Son 300 denemenin kaydı; en yenisi üstte. Yazılamazsa (ör. PO'nun yetkisi yok) sessizce geçer. */
+function gunlugeYaz(durum, ayrinti) {
+  try { gunlugeYazIc(durum, ayrinti); } catch (e) { /* günlük gönderimi bozmasın */ }
+}
+
+function gunlugeYazIc(durum, ayrinti) {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName(GUNLUK);
+  if (!sh) {
+    sh = ss.insertSheet(GUNLUK, ss.getSheets().length);
+    sh.getRange(1, 1, 1, 3).setValues([['Zaman', 'Durum', 'Ayrıntı']]).setFontWeight('bold');
+    sh.setFrozenRows(1);
+    sh.setColumnWidth(1, 140).setColumnWidth(2, 260).setColumnWidth(3, 700);
+    sh.protect().setWarningOnly(true).setDescription('Mentor Map yazar');
+  }
+  sh.insertRowAfter(1);
+  sh.getRange(2, 1, 1, 3).setValues([[Utilities.formatDate(new Date(), 'Europe/Istanbul', 'yyyy-MM-dd HH:mm'),
+    durum, String(ayrinti || '').slice(0, 2000)]]);
+  if (sh.getMaxRows() > 302) sh.deleteRows(302, sh.getMaxRows() - 301);
 }
 
 function cakismaMetni(s) {
