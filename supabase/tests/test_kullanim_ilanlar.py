@@ -26,6 +26,8 @@ def test_kullanim_isaretlenir_ve_yalnizca_izleyici_gorur(ders):
             db.execute("select kullanim_raporu()")
     db.execute("""insert into kullanim_gunleri (kisi_id, gun)
                   select id, (now() at time zone 'Europe/Istanbul')::date - 10 from kisiler where ad = 'Can Yıldız'""")
+    db.execute("""update uygulama_ayarlari set deger = to_char(current_date - 30, 'YYYY-MM-DD')
+                  where anahtar = 'kullanim_baslangic'""")
     with as_user(db, YONETICI):
         r = db.execute("select kullanim_raporu()").fetchone()[0]
     can = kisi(r, "Can Yıldız")
@@ -34,6 +36,23 @@ def test_kullanim_isaretlenir_ve_yalnizca_izleyici_gorur(ders):
     ayse = kisi(r, "Ayşe Kaya")
     assert (ayse["son_gun"], ayse["r"], ayse["f28"]) == (None, None, 0)        # hiç açmadı
     assert can["ders28"] == 1
+
+
+def test_milattan_once_sayilmaz_epostasiz_isaretlenir(ders):
+    db, _ = ders
+    db.execute("""insert into kullanim_gunleri (kisi_id, gun)
+                  select id, (now() at time zone 'Europe/Istanbul')::date - 3 from kisiler where ad = 'Can Yıldız'""")
+    db.execute("""insert into kullanim_gunleri (kisi_id, gun, acilis)                -- eski giriş kaydından geçmiş: sayılmaz
+                  select id, (now() at time zone 'Europe/Istanbul')::date, 0 from kisiler where ad = 'Ayşe Kaya'""")
+    db.execute("""update uygulama_ayarlari set deger = to_char((now() at time zone 'Europe/Istanbul')::date - 1, 'YYYY-MM-DD')
+                  where anahtar = 'kullanim_baslangic'""")
+    db.execute("update kisiler set eposta = 'ayse@eposta-bekleniyor.invalid' where ad = 'Ayşe Kaya'")
+    with as_user(db, YONETICI):
+        r = db.execute("select kullanim_raporu()").fetchone()[0]
+    assert r["pencere"] == 2
+    can, ayse = kisi(r, "Can Yıldız"), kisi(r, "Ayşe Kaya")
+    assert (can["son_gun"], can["f28"], can["eposta_yok"]) == (None, 0, False)     # milattan önce açmış
+    assert (ayse["son_gun"], ayse["eposta_yok"]) == (None, True)
 
 
 def test_takvim_cekimi_kaydedilir(ders):

@@ -4,7 +4,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { SEVIYE_RENGI } from "../components/DersNotu";
-import { Bos, Segment } from "../components/ui";
+import { Bos, Ikon, Segment } from "../components/ui";
 import { YARDIMCI_SEVIYESI, type KullanimKisisi, type YardimciOzeti, type YardimciSeviyesi } from "../lib/api";
 import { useBaglam } from "../lib/baglam";
 import { bugunTR, gunEkle } from "../lib/time";
@@ -82,15 +82,17 @@ function Kutu({ n, ad, vurgu = false }: { n: number; ad: string; vurgu?: boolean
 }
 
 // ---------------------------------------------------------------- kullanım
-type Grup = "aktif" | "ara" | "kopuk" | "hic";
-const GRUP: Record<Grup, { ad: string; aciklama: string; renk: string }> = {
-  aktif: { ad: "Aktif", aciklama: "son 7 günde açtı", renk: "bg-nane text-nane-koyu" },
-  ara: { ad: "Ara sıra", aciklama: "8–21 gün önce", renk: "bg-[#FFF1CC] text-[#7A5500]" },
-  kopuk: { ad: "Kopuk", aciklama: "21 günden uzun", renk: "bg-mercan-acik text-mercan-yazi" },
-  hic: { ad: "Hiç açmadı", aciklama: "henüz giriş yok", renk: "bg-cizgi text-[#4A3A36]" },
+type Grup = "aktif" | "ara" | "kopuk" | "hic" | "eposta";
+const GRUP: Record<Grup, { ad: string; aciklama: string; renk: string; nokta: string }> = {
+  aktif: { ad: "Aktif", aciklama: "son 7 günde açtı", renk: "bg-nane text-nane-koyu", nokta: "#0B5A3E" },
+  ara: { ad: "Ara sıra", aciklama: "8–21 gün önce açtı", renk: "bg-[#FFF1CC] text-[#7A5500]", nokta: "#D9A300" },
+  kopuk: { ad: "Kopuk", aciklama: "21 günden uzun süredir açmadı", renk: "bg-mercan-acik text-mercan-yazi", nokta: "#F08891" },
+  hic: { ad: "Hiç açmadı", aciklama: "takip başladığından beri giriş yok", renk: "bg-cizgi text-[#4A3A36]", nokta: "#8F807A" },
+  eposta: { ad: "E-posta adresi yok", aciklama: "şablonda e-postası girilmemiş, giriş yapamaz", renk: "bg-cizgi text-[#4A3A36]", nokta: "#D9CDC6" },
 };
 
-export function grubu(k: Pick<KullanimKisisi, "r">): Grup {
+export function grubu(k: Pick<KullanimKisisi, "r" | "eposta_yok">): Grup {
+  if (k.eposta_yok) return "eposta";
   if (k.r == null) return "hic";
   return k.r <= 7 ? "aktif" : k.r <= 21 ? "ara" : "kopuk";
 }
@@ -108,42 +110,74 @@ function takvimCanli(t: string | null): boolean {
 export function Kullanim() {
   const { api } = useBaglam();
   const q = useQuery({ queryKey: ["kullanim-raporu"], queryFn: api.kullanimRaporu });
-  const [grup, setGrup] = useState<Grup | null>(null);
+  const [acik, setAcik] = useState<Set<Grup>>(new Set());
   if (q.isLoading) return <Bos>Yükleniyor…</Bos>;
   if (q.isError || !q.data) return <Bos>Yüklenemedi: {(q.error as Error)?.message}</Bos>;
-  const kisiler = q.data.kisiler.filter((k) => k.rol !== "yonetici");
-  const sayi = (g: Grup) => kisiler.filter((k) => grubu(k) === g).length;
-  const gorunen = grup ? kisiler.filter((k) => grubu(k) === grup) : kisiler;
+  const r = q.data;
+  const kisiler = r.kisiler.filter((k) => k.rol !== "yonetici");
+  const girebilen = kisiler.filter((k) => !k.eposta_yok);
+  const yedi = girebilen.filter((k) => k.r != null && k.r < 7).length;
+  const basladi = r.pencere > 0;
+  const degis = (g: Grup) => {
+    const y = new Set(acik);
+    if (y.has(g)) y.delete(g); else y.add(g);
+    setAcik(y);
+  };
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {(Object.keys(GRUP) as Grup[]).map((g) => (
-          <button key={g} onClick={() => setGrup(grup === g ? null : g)} aria-pressed={grup === g}
-            className={`rounded-2xl px-3.5 py-3 text-left transition ${grup === g ? "ring-2 ring-yesil" : ""} ${g === "kopuk" && sayi(g) ? GRUP.kopuk.renk : "bg-white"}`}>
-            <span className="block font-baslik text-[26px] font-bold leading-tight tabular-nums">{sayi(g)}</span>
-            <span className="text-[13px] font-semibold">{GRUP[g].ad}</span>
-            <span className="block text-xs opacity-70">{GRUP[g].aciklama}</span>
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-soluk">
-        R: son açılıştan bu yana geçen gün. F: son 28 günde uygulamayı açtığı gün sayısı.
-        Günlük takip {q.data.baslangic ? kisaTarih(q.data.baslangic) : "bugün"} tarihinde başladı; öncesi için yalnızca son giriş tarihi var.
-      </p>
-      <section className="overflow-hidden rounded-kart bg-white">
-        <div className="hidden grid-cols-[minmax(0,1.6fr)_7rem_7.5rem_minmax(0,1.4fr)_6rem] gap-3 border-b border-cizgi px-4 py-2.5 text-xs font-semibold text-soluk sm:grid">
-          <span>Eğitmen</span><span>Son açılış (R)</span><span>28 gün (F)</span><span>Bağlantılar</span><span className="text-right">Ders ±28 gün</span>
-        </div>
-        <ul className="divide-y divide-cizgi">
-          {gorunen.map((k) => <KullanimSatiri key={k.id} k={k} />)}
-        </ul>
-        {!gorunen.length && <p className="px-4 py-6 text-center text-sm text-soluk">Bu grupta kimse yok.</p>}
+      <section className="rounded-kart bg-white p-4">
+        {basladi ? (
+          <>
+            <span className="block font-baslik text-[26px] font-bold leading-tight tabular-nums">{yedi} / {girebilen.length}</span>
+            <span className="text-sm">eğitmen son 7 günde uygulamayı açtı</span>
+          </>
+        ) : <span className="text-sm font-semibold">Takip {kisaTarih(r.baslangic)} tarihinde başlıyor.</span>}
+        <p className="mt-2 text-xs text-soluk">
+          İstatistikler {kisaTarih(r.baslangic)} tarihinden itibaren sayılır. R: son açılıştan bu yana geçen gün.
+          F: son {Math.max(r.pencere, 1)} günde uygulamayı açtığı gün sayısı. Gruba dokununca kişiler açılır.
+        </p>
       </section>
+      {(Object.keys(GRUP) as Grup[]).map((g) => {
+        const liste = kisiler.filter((k) => grubu(k) === g);
+        if (g === "eposta" && !liste.length) return null;
+        const a = acik.has(g);
+        return (
+          <section key={g} className="overflow-hidden rounded-kart bg-white">
+            <button onClick={() => degis(g)} aria-expanded={a} disabled={!liste.length}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left disabled:cursor-default">
+              <i className="h-3 w-3 shrink-0 rounded-full" style={{ background: GRUP[g].nokta }} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="font-semibold">{GRUP[g].ad}</span>
+                <span className="text-xs text-soluk">{GRUP[g].aciklama}</span>
+              </span>
+              <span className={`rounded-full px-2.5 py-0.5 text-sm font-bold tabular-nums ${liste.length ? GRUP[g].renk : "bg-zemin text-soluk"}`}>{liste.length}</span>
+              <Ikon ad="sag" boyut={18} className={`shrink-0 text-soluk transition ${a ? "rotate-90" : ""} ${liste.length ? "" : "opacity-0"}`} />
+            </button>
+            {a && liste.length > 0 && (
+              g === "eposta" ? (
+                <div className="border-t border-cizgi px-4 py-3 text-sm">
+                  <p className="mb-2 text-xs text-soluk">Bu kişiler uygulamaya giriş yapamaz. Program şablonunda (Eğitmenler sekmesi) gerçek e-posta adresi girilince listeye katılırlar.</p>
+                  <ul className="flex flex-wrap gap-1.5">{liste.map((k) => <li key={k.id} className="rounded-full bg-zemin px-2.5 py-1 font-medium">{k.ad}</li>)}</ul>
+                </div>
+              ) : (
+                <>
+                  <div className="hidden grid-cols-[minmax(0,1.6fr)_7rem_7.5rem_minmax(0,1.4fr)_6rem] gap-3 border-y border-cizgi bg-zemin/60 px-4 py-2 text-xs font-semibold text-soluk sm:grid">
+                    <span>Eğitmen</span><span>Son açılış (R)</span><span>{Math.max(r.pencere, 1)} gün (F)</span><span>Bağlantılar</span><span className="text-right">Ders ±28 gün</span>
+                  </div>
+                  <ul className="divide-y divide-cizgi border-t border-cizgi sm:border-t-0">
+                    {liste.map((k) => <KullanimSatiri key={k.id} k={k} pencere={Math.max(r.pencere, 1)} />)}
+                  </ul>
+                </>
+              )
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-function KullanimSatiri({ k }: { k: KullanimKisisi }) {
+function KullanimSatiri({ k, pencere }: { k: KullanimKisisi; pencere: number }) {
   const g = grubu(k);
   const etiketler = [k.bildirim && "Bildirim açık", takvimCanli(k.takvim_son) && "Takvim bağlı"].filter(Boolean) as string[];
   return (
@@ -156,7 +190,7 @@ function KullanimSatiri({ k }: { k: KullanimKisisi }) {
         <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${GRUP[g].renk}`}>{sonAcilis(k.r)}</span>
       </span>
       <span className="col-span-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-soluk sm:contents">
-        <span className="sm:text-sm sm:text-murekkep"><F n={k.f28} /> <span className="sm:hidden">28 günde</span></span>
+        <span className="sm:text-sm sm:text-murekkep"><F n={k.f28} pencere={pencere} /> <span className="sm:hidden">{pencere} günde</span></span>
         <span className="flex flex-wrap gap-1">
           {etiketler.length ? etiketler.map((e) => <span key={e} className="rounded-full bg-zemin px-2 py-0.5 text-[11px] font-medium text-murekkep">{e}</span>)
             : <span className="text-[11px]">—</span>}
@@ -167,11 +201,11 @@ function KullanimSatiri({ k }: { k: KullanimKisisi }) {
   );
 }
 
-function F({ n }: { n: number }) {
+function F({ n, pencere }: { n: number; pencere: number }) {
   return (
     <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
       <span className="inline-block h-1.5 w-12 overflow-hidden rounded-full bg-ray align-middle">
-        <i className="block h-full bg-yesil" style={{ width: `${Math.min(100, (n / 28) * 100 * 2)}%` }} />
+        <i className="block h-full bg-yesil" style={{ width: `${Math.min(100, (n / pencere) * 100)}%` }} />
       </span>
       {n} gün
     </span>

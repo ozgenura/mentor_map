@@ -122,10 +122,10 @@ export type YardimciOzeti = {
   yorumlar: { tarih: string; kod: string; konu: string; seviye: YardimciSeviyesi | null; katildi: boolean; yorum: string | null; yazan: string | null }[];
 };
 export type KullanimKisisi = {
-  id: string; ad: string; rol: string; dis: boolean; son_gun: string | null; r: number | null; f7: number; f28: number; toplam: number;
+  id: string; ad: string; rol: string; dis: boolean; eposta_yok: boolean; son_gun: string | null; r: number | null; f7: number; f28: number; toplam: number;
   bildirim: boolean; takvim_son: string | null; ders28: number;
 };
-export type KullanimRaporu = { bugun: string; baslangic: string | null; kisiler: KullanimKisisi[] };
+export type KullanimRaporu = { bugun: string; baslangic: string; pencere: number; kisiler: KullanimKisisi[] };
 export type IlanGirdi = { baslik: string; link: string; aciklama: string; bootcamp_id: string | null; bitis: string | null };
 export type Ilan = IlanGirdi & {
   id: number; aciklama: string | null; kod: string | null; renk: string | null; yazan: string | null; olusturma: string; silebilir: boolean;
