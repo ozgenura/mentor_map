@@ -44,7 +44,7 @@ async function sayfaBasligi(link: string): Promise<string | null> {
       let i = 0;
       for (const p of parcalar) { tum.set(p, i); i += p.length; }
       const html = new TextDecoder().decode(tum);
-      return htmldenBaslik(html);
+      return htmldenBaslik(html, url);
     } catch {
       return null;
     } finally {

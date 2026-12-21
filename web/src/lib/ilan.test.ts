@@ -6,6 +6,14 @@ describe("ilan başlığı", () => {
     const html = `<html><head><meta property="og:title" content="Acme Teknoloji hiring Junior Data Analyst in Istanbul, Istanbul, T&#xfc;rkiye | LinkedIn" /></head></html>`;
     expect(htmldenBaslik(html)).toBe("Junior Data Analyst · Acme Teknoloji");
   });
+  it("iki kez kodlanmış LinkedIn başlığı ve 'at' biçimi", () => {
+    const html = `<meta property="og:title" content="Data &amp;amp; Analytics Manager at L&amp;#39;Or&#xe9;al — Istanbul, Istanbul, Türkiye">`;
+    expect(htmldenBaslik(html, "https://www.linkedin.com/jobs/view/4502122387/")).toBe("Data & Analytics Manager · L'Oréal");
+    expect(htmldenBaslik(`<meta property="og:title" content="Analyst at L'Oréal | LinkedIn">`, "https://tr.linkedin.com/jobs/view/1"))
+      .toBe("Analyst · L'Oréal");
+    // LinkedIn dışında "at" dönüştürülmez
+    expect(htmldenBaslik(`<title>Data Analyst at Acme</title>`, "https://kariyer.net/x")).toBe("Data Analyst at Acme");
+  });
   it("öznitelik sırası ve <title> yedeği", () => {
     expect(htmldenBaslik(`<meta content="Veri Analisti &amp; BI Uzmanı - Kariyer.net" name="twitter:title">`)).toBe("Veri Analisti & BI Uzmanı");
     expect(htmldenBaslik(`<title>\n  Stajyer - Pazarlama | Örnek A.Ş.\n</title>`)).toBe("Stajyer - Pazarlama");
