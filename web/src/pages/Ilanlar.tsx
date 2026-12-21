@@ -8,6 +8,7 @@ import { Baslik, BootcampEtiketi, Bos, Ikon, Kart } from "../components/ui";
 import type { Ilan } from "../lib/api";
 import { useBaglam } from "../lib/baglam";
 import { bugunTR, gorece } from "../lib/time";
+import { linktenBaslik } from "../../../supabase/functions/_shared/ilan.ts";
 
 const SON_GORULME = "mm-ilan-son-gorulme";
 function sonGorulme(): number {
@@ -102,6 +103,7 @@ export function IlanKarti({ i, yeni = false, kompakt = false }: { i: Ilan; yeni?
   );
 }
 
+/** Tek adım: link yapıştırılır, başlık sayfadan okunur; ayrıntılar isteğe bağlı ve kapalı gelir. */
 function IlanFormu({ onKapat }: { onKapat: () => void }) {
   const { api, tum } = useBaglam();
   const qc = useQueryClient();
@@ -110,23 +112,42 @@ function IlanFormu({ onKapat }: { onKapat: () => void }) {
     for (const o of tum) if (o.kisa_kod !== "Genel") m.set(o.bootcamp_id, { id: o.bootcamp_id, kod: o.kisa_kod, ad: o.bootcamp_ad });
     return [...m.values()].sort((a, b) => a.ad.localeCompare(b.ad, "tr"));
   }, [tum]);
-  const [baslik, setBaslik] = useState("");
   const [link, setLink] = useState("");
+  const [baslik, setBaslik] = useState("");
+  const [okunan, setOkunan] = useState<{ link: string; baslik: string } | null>(null);
+  const [okunuyor, setOkunuyor] = useState(false);
+  const [ayrinti, setAyrinti] = useState(false);
   const [aciklama, setAciklama] = useState("");
   const [program, setProgram] = useState("");
   const [bitis, setBitis] = useState("");
   const [bekliyor, setBekliyor] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
+  const l = link.trim();
+  const gecerli = /^https:\/\/\S+$/.test(l);
+
+  // Link yapıştırılınca (ya da yazımı bitince) başlık sayfadan okunur; kişi değiştirdiyse üzerine yazılmaz.
+  useEffect(() => {
+    if (!gecerli || okunan?.link === l) return;
+    let iptal = false;
+    const t = setTimeout(async () => {
+      setOkunuyor(true);
+      const b = await api.ilanOnizleme(l).catch(() => ({ baslik: linktenBaslik(l) }));
+      if (iptal) return;
+      setOkunan({ link: l, baslik: b.baslik });
+      setBaslik((eski) => (!eski || eski === okunan?.baslik ? b.baslik : eski));
+      setOkunuyor(false);
+    }, 350);
+    return () => { iptal = true; clearTimeout(t); };
+  }, [l, gecerli, api, okunan]);
 
   async function gonder(e: React.FormEvent) {
     e.preventDefault();
-    const l = link.trim();
-    if (!baslik.trim()) { setHata("Başlık yaz (ör. Junior Data Analyst · Şirket adı)."); return; }
-    if (!/^https:\/\/\S+$/.test(l)) { setHata("Link https:// ile başlamalı."); return; }
+    if (!gecerli) { setHata("İlanın linkini yapıştır (https:// ile başlar)."); return; }
     setBekliyor(true);
     setHata(null);
     try {
-      await api.ilanEkle({ baslik: baslik.trim(), link: l, aciklama: aciklama.trim(), bootcamp_id: program || null, bitis: bitis || null });
+      const b = baslik.trim() || (await api.ilanOnizleme(l).catch(() => ({ baslik: linktenBaslik(l) }))).baslik;
+      await api.ilanEkle({ baslik: b, link: l, aciklama: aciklama.trim(), bootcamp_id: program || null, bitis: bitis || null });
       await qc.invalidateQueries({ queryKey: ["ilanlar"] });
       onKapat();
     } catch (err) {
@@ -141,38 +162,47 @@ function IlanFormu({ onKapat }: { onKapat: () => void }) {
     <form onSubmit={gonder} className="flex flex-col gap-4 rounded-kart bg-white p-4">
       <div>
         <h2 className="font-baslik text-lg font-bold">Yeni ilan</h2>
-        <p className="text-xs text-soluk">Paylaşınca tüm eğitmenlere bildirim gider.</p>
+        <p className="text-xs text-soluk">Linki yapıştır, gerisini Mentor Map doldurur. Paylaşınca tüm eğitmenlere bildirim gider.</p>
       </div>
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        İlan linki
-        <input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://www.linkedin.com/jobs/view/…" className={alan} />
-      </label>
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        Başlık
-        <input value={baslik} onChange={(e) => setBaslik(e.target.value)} maxLength={200} placeholder="Junior Data Analyst · Şirket adı" className={alan} />
-      </label>
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        <span>Kısa not <span className="font-normal text-soluk">· isteğe bağlı</span></span>
-        <textarea rows={2} value={aciklama} onChange={(e) => setAciklama(e.target.value)} maxLength={1000}
-          placeholder="Kimlere uygun, nelere dikkat etsinler…" className={alan} />
-      </label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="flex flex-col gap-2 text-sm font-semibold">
-          <span>Program <span className="font-normal text-soluk">· isteğe bağlı</span></span>
-          <select value={program} onChange={(e) => setProgram(e.target.value)} className={alan}>
-            <option value="">Tüm programlar</option>
-            {programlar.map((p) => <option key={p.id} value={p.id}>{p.kod} · {p.ad}</option>)}
-          </select>
+      <input type="url" inputMode="url" autoFocus aria-label="İlan linki" value={link} onChange={(e) => setLink(e.target.value)}
+        placeholder="İlan linkini yapıştır" className={alan} />
+      {gecerli && (
+        <label className="flex flex-col gap-1.5 text-xs font-semibold text-soluk">
+          {okunuyor ? "Başlık ilan sayfasından okunuyor…" : "Başlık · istersen düzelt"}
+          <input value={baslik} onChange={(e) => setBaslik(e.target.value)} maxLength={200} disabled={okunuyor && !baslik}
+            className={`${alan} font-semibold text-murekkep`} />
         </label>
-        <label className="flex flex-col gap-2 text-sm font-semibold">
-          <span>Son başvuru <span className="font-normal text-soluk">· isteğe bağlı</span></span>
-          <input type="date" min={bugunTR()} value={bitis} onChange={(e) => setBitis(e.target.value)} className={alan} />
-        </label>
-      </div>
+      )}
+      {ayrinti ? (
+        <>
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            <span>Kısa not <span className="font-normal text-soluk">· isteğe bağlı</span></span>
+            <textarea rows={2} value={aciklama} onChange={(e) => setAciklama(e.target.value)} maxLength={1000}
+              placeholder="Kimlere uygun, nelere dikkat etsinler…" className={alan} />
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              <span>Program <span className="font-normal text-soluk">· isteğe bağlı</span></span>
+              <select value={program} onChange={(e) => setProgram(e.target.value)} className={alan}>
+                <option value="">Tüm programlar</option>
+                {programlar.map((p) => <option key={p.id} value={p.id}>{p.kod} · {p.ad}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              <span>Son başvuru <span className="font-normal text-soluk">· isteğe bağlı</span></span>
+              <input type="date" min={bugunTR()} value={bitis} onChange={(e) => setBitis(e.target.value)} className={alan} />
+            </label>
+          </div>
+        </>
+      ) : (
+        <button type="button" onClick={() => setAyrinti(true)} className="self-start text-[13px] font-semibold underline">
+          Not, program ya da son başvuru ekle
+        </button>
+      )}
       {hata && <p role="alert" className="text-sm text-mercan-yazi">{hata}</p>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={onKapat} className="h-11 rounded-[14px] border border-[#D9CDC6] text-sm font-semibold">Vazgeç</button>
-        <button type="submit" disabled={bekliyor} className="h-11 rounded-[14px] bg-yesil text-sm font-bold text-white disabled:opacity-50">
+        <button type="submit" disabled={bekliyor || !gecerli} className="h-11 rounded-[14px] bg-yesil text-sm font-bold text-white disabled:opacity-50">
           {bekliyor ? "Bekle…" : "Paylaş"}
         </button>
       </div>

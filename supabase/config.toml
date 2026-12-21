@@ -34,3 +34,7 @@ verify_jwt = false
 # Ana ekran uygulamasında e-postasız giriş: koruma tek kullanımlık, kısa ömürlü eşleme kodundan.
 [functions.cihaz-eslesme]
 verify_jwt = false
+
+# İlan önizleme: kullanıcı oturumu fonksiyon içinde ilanlar_durumu() ile denetlenir.
+[functions.ilan-onizleme]
+verify_jwt = false

@@ -77,6 +77,8 @@ export interface Api {
   ilanlarDurumu(): Promise<{ acik: boolean; yazabilir: boolean }>;
   ilanlar(): Promise<Ilan[]>;
   ilanEkle(i: IlanGirdi): Promise<void>;
+  /** Linkteki sayfanın başlığı (okunamazsa linkten çıkarılan yedek başlık). */
+  ilanOnizleme(link: string): Promise<{ baslik: string }>;
   ilanSil(id: number): Promise<void>;
   /** Cihaz eşleme: bu cihazda başka cihaz için 10 dakikalık giriş kodu üretir. */
   cihazKoduOlustur(): Promise<string>;
@@ -312,6 +314,11 @@ function supabaseApi(db: SupabaseClient): Api {
       ok(await db.rpc("ilan_ekle", { p_baslik: i.baslik, p_link: i.link, p_aciklama: i.aciklama, p_bootcamp: i.bootcamp_id, p_bitis: i.bitis }));
     },
     async ilanSil(id) { ok(await db.rpc("ilan_sil", { p_id: id })); },
+    async ilanOnizleme(link) {
+      const { data, error } = await db.functions.invoke("ilan-onizleme", { body: { link } });
+      if (error || !data?.baslik) throw new Error("Önizleme alınamadı");
+      return { baslik: String(data.baslik) };
+    },
     ozellikHerkeseAcik: async (anahtar) => ok(await db.rpc("ozellik_herkese_acik", { p_anahtar: anahtar })) === true,
     async geriBildirimGonder(tur, metin, sayfa) {
       ok(await db.rpc("geri_bildirim_gonder", { p_tur: tur, p_metin: metin, p_sayfa: sayfa }));
@@ -513,6 +520,7 @@ const demoApi: Api = {
   ilanlar: async () => [],
   async ilanEkle() { throw new Error("Demoda yok."); },
   async ilanSil() { throw new Error("Demoda yok."); },
+  async ilanOnizleme() { throw new Error("Demoda yok."); },
   async cakismaCoz() { /* demoda şablon yok */ },
   async yanSeansKaydet(s) {
     const v = await demoVeri();
