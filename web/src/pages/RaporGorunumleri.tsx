@@ -23,11 +23,11 @@ export function Yardimcilar() {
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Segment<"30" | "90"> etiket="Dönem" kucuk deger={gun} onDegis={setGun} secenekler={[["30", "Son 30 gün"], ["90", "Son 90 gün"]]} />
-        <span className="text-xs text-soluk">Ana eğitmen ders sonu notunda değerlendirir; yardımcı görmez.</span>
+        <span className="text-xs text-soluk">Programa asistan olarak atanan kişiler. Ana eğitmen ders sonu notunda değerlendirir; asistan görmez.</span>
       </div>
       {q.isLoading ? <Bos>Yükleniyor…</Bos>
         : q.isError ? <Bos>Yüklenemedi: {(q.error as Error).message}</Bos>
-        : !liste.length ? <Bos>Bu dönemde yardımcı mentorlu ders yok.</Bos>
+        : !liste.length ? <Bos>Bu dönemde asistanı olan programda not alınan ders yok.</Bos>
         : <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">{liste.map((y) => <YardimciKarti key={y.kisi_id} y={y} />)}</div>}
     </div>
   );

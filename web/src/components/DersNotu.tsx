@@ -71,7 +71,7 @@ export function YardimciOzeti({ y }: { y: YardimciDegerlendirmesi[] }) {
         <li key={x.kisi_id} className="flex flex-col gap-0.5">
           <span className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
             <span className="text-sm">{x.ad}</span>
-            <span className="rounded-full bg-cizgi px-2 py-0.5 font-medium">Yardımcı</span>
+            <span className="rounded-full bg-cizgi px-2 py-0.5 font-medium">Asistan</span>
             {x.katildi
               ? x.seviye && <span className={`rounded-full px-2 py-0.5 ${SEVIYE_RENGI[x.seviye]}`}>{YARDIMCI_SEVIYESI[x.seviye]}</span>
               : <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Katılmadı</span>}
@@ -177,7 +177,7 @@ function NotFormu({ o, eski, yardimcilar, onKapat }: {
         return (
           <div key={y.kisi_id} className="flex flex-col gap-3 rounded-2xl bg-zemin p-3">
             <div>
-              <h4 className="text-sm font-bold">Yardımcı mentor: {y.ad}</h4>
+              <h4 className="text-sm font-bold">Asistan: {y.ad}</h4>
               <p className="text-xs text-soluk">Bunu yalnızca sen ve program sorumluları görür, {y.ad.split(" ")[0]} görmez.</p>
             </div>
             <Secim<"evet" | "hayir"> etiket="Derse katıldı mı?" deger={v.katildi == null ? null : v.katildi ? "evet" : "hayir"}

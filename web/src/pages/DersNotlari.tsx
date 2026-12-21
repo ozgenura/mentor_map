@@ -65,7 +65,7 @@ export function DersNotlari() {
         <div className="flex flex-wrap items-center gap-2">
           <div className="-mx-3 max-w-[calc(100%+1.5rem)] overflow-x-auto px-3 lg:mx-0 lg:px-0">
             <Segment etiket="Görünüm" deger={gorunum} onDegis={setGorunum}
-              secenekler={[["board", "Board"], ["ozet", "Haftalık özet"], ["yardimci", "Yardımcılar"], ["kullanim", "Kullanım"]]} />
+              secenekler={[["board", "Board"], ["ozet", "Haftalık özet"], ["yardimci", "Asistanlar"], ["kullanim", "Kullanım"]]} />
           </div>
           {haftalik && programlar.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
@@ -165,7 +165,7 @@ function DersKarti({ d, acik, onClick }: { d: HaftaDersi; acik: boolean; onClick
           <span className="rounded-full bg-cizgi px-2 py-0.5">{NABIZ[n.nabiz].yuz}</span>
           {n.katilim != null && <span className="rounded-full bg-cizgi px-2 py-0.5">{n.katilim} kişi</span>}
           {n.dikkat && <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Dikkat</span>}
-          {(d.yardimcilar ?? []).some((y) => y.katildi === false) && <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Yardımcı yoktu</span>}
+          {(d.yardimcilar ?? []).some((y) => y.katildi === false) && <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Asistan katılmadı</span>}
         </div>
       )}
     </button>

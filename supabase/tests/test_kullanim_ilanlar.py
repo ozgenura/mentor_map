@@ -75,9 +75,16 @@ def ayse_id(db):
     return str(db.execute("select id from kisiler where ad = 'Ayşe Kaya'").fetchone()[0])
 
 
-def test_ana_egitmen_yardimciyi_degerlendirir(ders):
+def test_ana_egitmen_asistani_degerlendirir(ders):
     db, oid = ders
     aid = ayse_id(db)
+    # Liste dersin yardımcı anlatıcılarından değil, bootcamp'in asistanlarından gelir.
+    db.execute("delete from oturum_anlaticilari where rol = 'yardimci'")
+    with as_user(db, CAN):
+        assert db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]["yardimcilar"] == []
+    db.execute("""insert into bootcamp_yetkilileri (bootcamp_id, kisi_id, yetki)
+                  select o.bootcamp_id, k.id, 'asistan' from oturumlar o, kisiler k
+                   where o.id = %s and k.ad in ('Ayşe Kaya', 'Can Yıldız')""", (oid,))   # Can dersin ana eğitmeni: listede yok
     with as_user(db, CAN):
         assert db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]["yardimcilar"] \
             == [{"kisi_id": aid, "ad": "Ayşe Kaya", "katildi": None, "seviye": None, "yorum": None}]
@@ -85,9 +92,9 @@ def test_ana_egitmen_yardimciyi_degerlendirir(ders):
         kaydet(db, oid, None)                                               # null: değerlendirmeye dokunmaz
         [y] = db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]["yardimcilar"]
         assert (y["katildi"], y["seviye"], y["yorum"]) == (True, "cok_iyi", "Soruları çok iyi topladı")
-        # Ders anlatıcısı olmayan kişi değerlendirilemez; katılmadıysa seviye tutulmaz.
+        # Asistan olmayan (ya da dersin ana eğitmeni olan) kişi değerlendirilemez; katılmadıysa seviye tutulmaz.
         can_id = str(db.execute("select id from kisiler where ad = 'Can Yıldız'").fetchone()[0])
-        with hata_bekle(db, psycopg.errors.InvalidParameterValue, "yardımcısı değil"):
+        with hata_bekle(db, psycopg.errors.InvalidParameterValue, "asistanı değil"):
             kaydet(db, oid, [{"kisi_id": can_id, "katildi": True}])
         kaydet(db, oid, [{"kisi_id": aid, "katildi": False, "seviye": "iyi"}])
         [y] = db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]["yardimcilar"]
