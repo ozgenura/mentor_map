@@ -8,6 +8,7 @@ import { cakismaKarti, degisiklikKarti } from "../lib/degisiklik";
 import { bugunTR, gunBasligi, gunEkle, haftaBasi, sehir, TR } from "../lib/time";
 import type { Oturum } from "../lib/types";
 import { HaritaSeridi } from "../components/HaritaSeridi";
+import { IlanlarOzeti } from "./Ilanlar";
 
 const GUN_KISA = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 const AY_KISA = ["OCA", "ŞUB", "MAR", "NİS", "MAY", "HAZ", "TEM", "AĞU", "EYL", "EKİ", "KAS", "ARA"];
@@ -53,6 +54,7 @@ export function Bugun() {
         <div className="flex min-w-0 flex-col gap-6 lg:order-2">
           {sira ? <SiradakiKart o={sira} /> : <Bos>Yaklaşan oturum yok.</Bos>}
           <DurakTabelalari />
+          <IlanlarOzeti />
           <HaritaSeridi />
           <section className="flex flex-col gap-2.5 px-2 lg:px-0">
             <Baslik sag={<button onClick={() => b.git("degisenler")} className="text-[13px] font-semibold underline">Tümü</button>}>

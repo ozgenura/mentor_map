@@ -44,7 +44,8 @@ def hafta(db):
 def test_ana_egitmen_yazar_izleyici_gorur(ders):
     db, oid = ders
     with as_user(db, CAN):
-        assert db.execute("select ders_notu(%s)", (oid,)).fetchone()[0] == {"yazabilir": True, "basladi": True, "not": None}
+        d = db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]
+        assert (d["yazabilir"], d["basladi"], d["not"]) == (True, True, None)
         kaydet(db, oid)
         kaydet(db, oid, plan="tamam")                                       # düzenleme üzerine yazar
         n = db.execute("select ders_notu(%s)", (oid,)).fetchone()[0]["not"]

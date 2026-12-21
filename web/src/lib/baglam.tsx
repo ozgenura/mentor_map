@@ -38,11 +38,13 @@ export type Baglam = {
   programPaneli: boolean;
   /** Ders sonu notları: özellik açık mı; board'u görür mü (yönetici ya da rapor izleyicisi). */
   dersNotlari: { acik: boolean; izleyici: boolean };
+  /** İlanlar sayfası: görünür mü; kişi ilan paylaşabilir mi (Atilla Hoca, yönetici). */
+  ilanlar: { acik: boolean; yazabilir: boolean };
   /** Yalnızca gerçek modda yönetici için: başka bir kişinin gözünden bakma. */
   bakis: { yonetici: true; aktif: boolean; gercekAd: string; sec: (kisiId: string | null) => void } | null;
 };
 
-export type Sekme = "bugun" | "takvim" | "etkinlikler" | "program" | "notlar" | "degisenler" | "profil";
+export type Sekme = "bugun" | "takvim" | "etkinlikler" | "program" | "notlar" | "ilanlar" | "degisenler" | "profil";
 
 export const BaglamCtx = createContext<Baglam | null>(null);
 

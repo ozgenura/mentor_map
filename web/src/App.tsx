@@ -13,6 +13,7 @@ import { DUZENLEYEN_YETKILER, type Kisi, type Oturum } from "./lib/types";
 import { Bugun } from "./pages/Bugun";
 import { Degisenler } from "./pages/Degisenler";
 import { DersNotlari } from "./pages/DersNotlari";
+import { Ilanlar } from "./pages/Ilanlar";
 import { Etkinlikler } from "./pages/Etkinlikler";
 import { Profil } from "./pages/Profil";
 import { Program } from "./pages/Program";
@@ -41,7 +42,7 @@ export default function App() {
   return <Ana api={api} eposta={kimlik.eposta} demoKisiId={kimlik.demoKisiId} />;
 }
 
-const SEKMELER: Sekme[] = ["bugun", "takvim", "etkinlikler", "program", "notlar", "degisenler", "profil"];
+const SEKMELER: Sekme[] = ["bugun", "takvim", "etkinlikler", "program", "notlar", "ilanlar", "degisenler", "profil"];
 
 function Ana({ api, eposta, demoKisiId }: { api: Api; eposta: string | null; demoKisiId: string | null }) {
   const kisiler = useQuery({ queryKey: ["kisiler"], queryFn: api.kisiler });
@@ -50,7 +51,22 @@ function Ana({ api, eposta, demoKisiId }: { api: Api; eposta: string | null; dem
   // Ek e-postayla (ör. kişisel Gmail) giriş yapan da tanınsın diye kişi sunucudan çözülür.
   const benimId = useQuery({ queryKey: ["benimId", eposta], queryFn: api.benimKisiId, enabled: !DEMO && !!eposta });
   const dersNotlari = useQuery({ queryKey: ["ders-notlari-durumu"], queryFn: api.dersNotlariDurumu, staleTime: 10 * 60_000 });
+  const ilanlar = useQuery({ queryKey: ["ilanlar-durumu"], queryFn: api.ilanlarDurumu, staleTime: 10 * 60_000 });
   const sonGuncelleme = useQuery({ queryKey: ["son"], queryFn: api.sonGuncelleme });
+
+  // Kullanım takibi: açılışta ve uygulama öne geldiğinde (yarım saatte en fazla bir kez) günü işaretle.
+  useEffect(() => {
+    if (DEMO) return;
+    let son = 0;
+    const isaretle = () => {
+      if (document.visibilityState !== "visible" || Date.now() - son < 30 * 60_000) return;
+      son = Date.now();
+      api.kullanimIsaretle().catch(() => { son = 0; });
+    };
+    isaretle();
+    document.addEventListener("visibilitychange", isaretle);
+    return () => document.removeEventListener("visibilitychange", isaretle);
+  }, [api]);
   const [demoId, setDemoId] = useState(demoKisiId);
   const [bakisId, setBakisIdDurum] = useState<string | null>(() => {
     try { return sessionStorage.getItem("mm-bakis"); } catch { return null; }
@@ -147,6 +163,7 @@ function Ana({ api, eposta, demoKisiId }: { api: Api; eposta: string | null; dem
     git,
     programPaneli: ben?.rol === "yonetici" || yetkilerim.some((y) => DUZENLEYEN_YETKILER.includes(y.yetki ?? "ana_egitmen")),
     dersNotlari: dersNotlari.data ?? { acik: false, izleyici: false },
+    ilanlar: ilanlar.data ?? { acik: false, yazabilir: false },
     bakis: !DEMO && gercekBen?.rol === "yonetici"
       ? { yonetici: true, aktif: !!ben && ben.id !== gercekBen.id, gercekAd: gercekBen.ad, sec: setBakisId }
       : null,
@@ -168,6 +185,7 @@ function Ana({ api, eposta, demoKisiId }: { api: Api; eposta: string | null; dem
           : sekme === "etkinlikler" ? <Etkinlikler />
           : sekme === "program" && baglam.programPaneli ? <Program />
           : sekme === "notlar" && baglam.dersNotlari.izleyici ? <DersNotlari />
+          : sekme === "ilanlar" && baglam.ilanlar.acik ? <Ilanlar />
           : sekme === "degisenler" ? <Degisenler />
           : sekme === "profil" ? <Profil demoSec={setDemoId} />
           : <Bugun />}

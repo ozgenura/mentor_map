@@ -68,6 +68,16 @@ export interface Api {
   dersNotuKaydet(oturumId: string, n: DersNotuGirdi): Promise<void>;
   /** Board: pazartesiden başlayan haftanın başlamış dersleri ve notları. */
   dersNotlariHafta(pazartesi: string): Promise<HaftaDersi[]>;
+  /** Yardımcı mentor özeti: başlangıç tarihinden bugüne (rapor görenler). */
+  yardimciOzeti(baslangic: string): Promise<YardimciOzeti[]>;
+  /** Kullanım takibi: uygulama açılışını işaretler; rapor yalnızca rapor görenlere. */
+  kullanimIsaretle(): Promise<void>;
+  kullanimRaporu(): Promise<KullanimRaporu>;
+  /** İlanlar: herkes okur, yetkili (Atilla Hoca, yönetici) paylaşır. */
+  ilanlarDurumu(): Promise<{ acik: boolean; yazabilir: boolean }>;
+  ilanlar(): Promise<Ilan[]>;
+  ilanEkle(i: IlanGirdi): Promise<void>;
+  ilanSil(id: number): Promise<void>;
   /** Cihaz eşleme: bu cihazda başka cihaz için 10 dakikalık giriş kodu üretir. */
   cihazKoduOlustur(): Promise<string>;
   senkronDurumu(): Promise<SenkronDurumu | null>;
@@ -93,12 +103,30 @@ export type Talep = {
 };
 export type DersPlani = "tamam" | "kismen" | "geride";
 export type SinifNabzi = "zorlandi" | "iyi" | "cok_iyi";
-export type DersNotuGirdi = { plan: DersPlani; nabiz: SinifNabzi; katilim: number | null; islenen: string; dikkat: string };
-export type DersNotu = Omit<DersNotuGirdi, "dikkat"> & { dikkat: string | null; yazan: string | null; guncelleme: string };
-export type DersNotuDurumu = { yazabilir: boolean; basladi: boolean; not: DersNotu | null };
+export type YardimciSeviyesi = "gelismeli" | "iyi" | "cok_iyi";
+export type YardimciGirdi = { kisi_id: string; katildi: boolean; seviye: YardimciSeviyesi | null; yorum: string };
+export type YardimciDegerlendirmesi = { kisi_id: string; ad: string; katildi: boolean | null; seviye: YardimciSeviyesi | null; yorum: string | null };
+export type DersNotuGirdi = { plan: DersPlani; nabiz: SinifNabzi; katilim: number | null; islenen: string; dikkat: string; yardimcilar?: YardimciGirdi[] };
+export type DersNotu = Omit<DersNotuGirdi, "dikkat" | "yardimcilar"> & { dikkat: string | null; yazan: string | null; guncelleme: string };
+export type DersNotuDurumu = { yazabilir: boolean; basladi: boolean; not: DersNotu | null; yardimcilar: YardimciDegerlendirmesi[] };
 export type HaftaDersi = {
   id: string; bootcamp_id: string; kisa_kod: string; bootcamp_ad: string; renk: string; tarih: string; baslangic: string | null;
-  tur: string; konu: string; egitmenler: string[]; not: DersNotu | null;
+  tur: string; konu: string; egitmenler: string[]; not: DersNotu | null; yardimcilar: YardimciDegerlendirmesi[];
+};
+export const YARDIMCI_SEVIYESI: Record<YardimciSeviyesi, string> = { gelismeli: "Gelişmeli", iyi: "İyi", cok_iyi: "Çok iyi" };
+export type YardimciOzeti = {
+  kisi_id: string; ad: string; ders: number; degerlendirilen: number; katildi: number; katilmadi: number;
+  gelismeli: number; iyi: number; cok_iyi: number; programlar: string[];
+  yorumlar: { tarih: string; kod: string; konu: string; seviye: YardimciSeviyesi | null; katildi: boolean; yorum: string | null; yazan: string | null }[];
+};
+export type KullanimKisisi = {
+  id: string; ad: string; rol: string; dis: boolean; son_gun: string | null; r: number | null; f7: number; f28: number; toplam: number;
+  bildirim: boolean; takvim_son: string | null; ders28: number;
+};
+export type KullanimRaporu = { bugun: string; baslangic: string | null; kisiler: KullanimKisisi[] };
+export type IlanGirdi = { baslik: string; link: string; aciklama: string; bootcamp_id: string | null; bitis: string | null };
+export type Ilan = IlanGirdi & {
+  id: number; aciklama: string | null; kod: string | null; renk: string | null; yazan: string | null; olusturma: string; silebilir: boolean;
 };
 export const PLAN_ADI: Record<DersPlani, string> = { tamam: "Tamam", kismen: "Kısmen", geride: "Geride" };
 export const NABIZ: Record<SinifNabzi, { ad: string; yuz: string }> = {
@@ -272,9 +300,18 @@ function supabaseApi(db: SupabaseClient): Api {
     dersNotu: async (id) => ok(await db.rpc("ders_notu", { p_oturum: id })) as DersNotuDurumu | null,
     async dersNotuKaydet(id, n) {
       ok(await db.rpc("ders_notu_kaydet", { p_oturum: id, p_plan: n.plan, p_nabiz: n.nabiz, p_katilim: n.katilim,
-        p_islenen: n.islenen, p_dikkat: n.dikkat }));
+        p_islenen: n.islenen, p_dikkat: n.dikkat, p_yardimcilar: n.yardimcilar ?? null }));
     },
     dersNotlariHafta: async (pzt) => ok(await db.rpc("ders_notlari_hafta", { p_pazartesi: pzt })) as HaftaDersi[],
+    yardimciOzeti: async (bas) => ok(await db.rpc("yardimci_ozeti", { p_baslangic: bas })) as YardimciOzeti[],
+    async kullanimIsaretle() { ok(await db.rpc("kullanim_isaretle")); },
+    kullanimRaporu: async () => ok(await db.rpc("kullanim_raporu")) as KullanimRaporu,
+    ilanlarDurumu: async () => ok(await db.rpc("ilanlar_durumu")) as { acik: boolean; yazabilir: boolean },
+    ilanlar: async () => ok(await db.rpc("ilanlar_listesi")) as Ilan[],
+    async ilanEkle(i) {
+      ok(await db.rpc("ilan_ekle", { p_baslik: i.baslik, p_link: i.link, p_aciklama: i.aciklama, p_bootcamp: i.bootcamp_id, p_bitis: i.bitis }));
+    },
+    async ilanSil(id) { ok(await db.rpc("ilan_sil", { p_id: id })); },
     ozellikHerkeseAcik: async (anahtar) => ok(await db.rpc("ozellik_herkese_acik", { p_anahtar: anahtar })) === true,
     async geriBildirimGonder(tur, metin, sayfa) {
       ok(await db.rpc("geri_bildirim_gonder", { p_tur: tur, p_metin: metin, p_sayfa: sayfa }));
@@ -469,6 +506,13 @@ const demoApi: Api = {
   dersNotu: async () => null,
   async dersNotuKaydet() { throw new Error("Demoda yok."); },
   dersNotlariHafta: async () => [],
+  yardimciOzeti: async () => [],
+  async kullanimIsaretle() { /* demoda izlenmez */ },
+  async kullanimRaporu() { throw new Error("Demoda yok."); },
+  ilanlarDurumu: async () => ({ acik: false, yazabilir: false }),
+  ilanlar: async () => [],
+  async ilanEkle() { throw new Error("Demoda yok."); },
+  async ilanSil() { throw new Error("Demoda yok."); },
   async cakismaCoz() { /* demoda şablon yok */ },
   async yanSeansKaydet(s) {
     const v = await demoVeri();

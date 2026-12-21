@@ -27,6 +27,8 @@ const YOLLAR: Record<string, ReactNode> = {
   megafon: <><path d="M3 10v4a1 1 0 0 0 1 1h3l6 4V5L7 9H4a1 1 0 0 0-1 1z" /><path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" /></>,
   gonder: <><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></>,
   ampul: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z" /></>,
+  canta: <><rect x="3" y="7" width="18" height="13" rx="2" /><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18" /></>,
+  kopyala: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h8" /></>,
   mesaj: <path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1z" />,
 };
 
@@ -86,7 +88,7 @@ export function Segment<T extends string>({ deger, onDegis, secenekler, etiket, 
     <div role="group" aria-label={etiket} className="inline-flex gap-0.5 rounded-full bg-ray p-1">
       {secenekler.map(([v, metin]) => (
         <button key={v} aria-pressed={deger === v} onClick={() => onDegis(v)}
-          className={`rounded-full font-semibold transition ${kucuk ? "h-8 px-3 text-xs" : "h-9 px-4 text-[13px]"} ${
+          className={`whitespace-nowrap rounded-full font-semibold transition ${kucuk ? "h-8 px-3 text-xs" : "h-9 px-4 text-[13px]"} ${
             deger === v ? "bg-yesil text-white" : "text-[#4A3A36] hover:text-murekkep"}`}>
           {metin}
         </button>

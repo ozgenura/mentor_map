@@ -1,8 +1,10 @@
-// Ders sonu notları board'u ve haftalık özet: yalnızca yönetici ve rapor izleyicisi (ör. Atilla Hoca) görür.
+// Rapor sekmesi: ders sonu notları board'u, haftalık özet, yardımcı mentorlar ve kullanım.
+// Yalnızca yönetici ve rapor izleyicisi (ör. Atilla Hoca) görür.
 
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { NotOzeti, PLAN_RENGI } from "../components/DersNotu";
+import { NotOzeti, PLAN_RENGI, YardimciOzeti } from "../components/DersNotu";
+import { Kullanim, Yardimcilar } from "./RaporGorunumleri";
 import { SayfaUstu } from "../components/Kabuk";
 import { BootcampEtiketi, Bos, Ikon, Segment } from "../components/ui";
 import { NABIZ, PLAN_ADI, type DersPlani, type HaftaDersi, type SinifNabzi } from "../lib/api";
@@ -28,7 +30,7 @@ function aralik(pzt: string): string {
 export function DersNotlari() {
   const { api } = useBaglam();
   const [pzt, setPzt] = useState(ilkHafta);
-  const [gorunum, setGorunum] = useState<"board" | "ozet">(() => (new URLSearchParams(location.search).has("hafta") ? "ozet" : "board"));
+  const [gorunum, setGorunum] = useState<"board" | "ozet" | "yardimci" | "kullanim">(() => (new URLSearchParams(location.search).has("hafta") ? "ozet" : "board"));
   const [program, setProgram] = useState<string | null>(null);
   const q = useQuery({ queryKey: ["ders-notlari-hafta", pzt], queryFn: () => api.dersNotlariHafta(pzt) });
   const herkese = useQuery({ queryKey: ["ozellik-herkese", "ders_notlari"], queryFn: () => api.ozellikHerkeseAcik("ders_notlari"), staleTime: 10 * 60_000 });
@@ -45,23 +47,27 @@ export function DersNotlari() {
   const gorunen = program ? programlar.filter((p) => p.id === program) : programlar;
   const dersler = gorunen.flatMap((p) => p.dersler);
   const notlu = dersler.filter((d) => d.not);
+  const haftalik = gorunum === "board" || gorunum === "ozet";
 
   return (
     <>
-      <SayfaUstu baslik="Ders notları"
-        ust={herkese.data === false ? <span className="rounded bg-mercan-zemin px-1.5 py-0.5 font-semibold text-mercan-koyu">Önizleme · eğitmenler henüz görmüyor</span> : "Ders sonu notları"}
-        sag={
+      <SayfaUstu baslik="Rapor"
+        ust={herkese.data === false ? <span className="rounded bg-mercan-zemin px-1.5 py-0.5 font-semibold text-mercan-koyu">Önizleme · eğitmenler henüz görmüyor</span> : "Ders notları, yardımcılar ve kullanım"}
+        sag={haftalik && (
           <div className="flex items-center gap-1">
             <button aria-label="Önceki hafta" onClick={() => setPzt(gunEkle(pzt, -7))} className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D9CDC6] bg-white"><Ikon ad="sol" boyut={18} /></button>
             <span className="min-w-[8.5rem] text-center font-baslik text-[15px] font-bold">{aralik(pzt)}</span>
             <button aria-label="Sonraki hafta" onClick={() => setPzt(gunEkle(pzt, 7))} disabled={pzt >= haftaBasi(bugunTR())}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#D9CDC6] bg-white disabled:opacity-40"><Ikon ad="sag" boyut={18} /></button>
           </div>
-        } />
+        )} />
       <div className="flex flex-col gap-4 px-3 pt-4 lg:px-10">
         <div className="flex flex-wrap items-center gap-2">
-          <Segment etiket="Görünüm" deger={gorunum} onDegis={setGorunum} secenekler={[["board", "Board"], ["ozet", "Haftalık özet"]]} />
-          {programlar.length > 1 && (
+          <div className="-mx-3 max-w-[calc(100%+1.5rem)] overflow-x-auto px-3 lg:mx-0 lg:px-0">
+            <Segment etiket="Görünüm" deger={gorunum} onDegis={setGorunum}
+              secenekler={[["board", "Board"], ["ozet", "Haftalık özet"], ["yardimci", "Yardımcılar"], ["kullanim", "Kullanım"]]} />
+          </div>
+          {haftalik && programlar.length > 1 && (
             <div className="flex flex-wrap gap-1.5">
               <Cip secili={!program} onClick={() => setProgram(null)}>Tüm programlar</Cip>
               {programlar.map((p) => <Cip key={p.id} secili={program === p.id} onClick={() => setProgram(p.id)}>{p.kod}</Cip>)}
@@ -69,7 +75,9 @@ export function DersNotlari() {
           )}
         </div>
 
-        {q.isLoading ? <Bos>Yükleniyor…</Bos>
+        {gorunum === "yardimci" ? <Yardimcilar />
+          : gorunum === "kullanim" ? <Kullanim />
+          : q.isLoading ? <Bos>Yükleniyor…</Bos>
           : q.isError ? <Bos>Notlar yüklenemedi: {(q.error as Error).message}</Bos>
           : !dersler.length ? <Bos>Bu hafta henüz yapılmış ders yok.</Bos>
           : (
@@ -151,12 +159,13 @@ function DersKarti({ d, acik, onClick }: { d: HaftaDersi; acik: boolean; onClick
       className={`w-full rounded-[14px] border-[1.5px] bg-zemin px-3 py-2.5 text-left ${n.dikkat ? "border-mercan shadow-[inset_4px_0_0_#F08891]" : "border-cizgi"} ${acik ? "ring-2 ring-yesil" : ""}`}>
       {ust}
       <div className="mt-1 text-sm font-semibold leading-snug">{d.konu || d.tur}</div>
-      {acik ? <div className="mt-2 text-sm"><NotOzeti n={n} /></div> : (
+      {acik ? <div className="mt-2 flex flex-col gap-2 text-sm"><NotOzeti n={n} /><YardimciOzeti y={d.yardimcilar ?? []} /></div> : (
         <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs font-semibold">
           <span className={`rounded-full px-2 py-0.5 ${PLAN_RENGI[n.plan]}`}>{PLAN_ADI[n.plan]}</span>
           <span className="rounded-full bg-cizgi px-2 py-0.5">{NABIZ[n.nabiz].yuz}</span>
           {n.katilim != null && <span className="rounded-full bg-cizgi px-2 py-0.5">{n.katilim} kişi</span>}
           {n.dikkat && <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Dikkat</span>}
+          {(d.yardimcilar ?? []).some((y) => y.katildi === false) && <span className="rounded-full bg-mercan-acik px-2 py-0.5 text-mercan-yazi">Yardımcı yoktu</span>}
         </div>
       )}
     </button>
