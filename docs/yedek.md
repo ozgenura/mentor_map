@@ -1,8 +1,8 @@
 # Yedek ve geri yükleme
 
-Ücretsiz Supabase planında otomatik yedek yok. `.github/workflows/yedek.yml` her Pazar 03:17 UTC'de
+Ücretsiz Supabase planında otomatik yedek yok. `.github/workflows/yedek.yml` her gün 03:17 UTC'de
 `public` şemasının dökümünü alır, **parolayla şifreler** ve GitHub Actions artifact'i olarak 90 gün saklar.
-Aynı iş akışı her gün projeye bir istek atarak ücretsiz projenin duraklatılmasını önler.
+Aynı iş akışı projeye bir istek de atarak ücretsiz projenin duraklatılmasını önler.
 
 Depo herkese açık olduğu için artifact'ler de herkes tarafından indirilebilir. Bu yüzden döküm şifresiz hiçbir
 zaman yüklenmez; parola tanımlı değilse iş akışı hata verip durur.

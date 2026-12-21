@@ -1,5 +1,5 @@
 # Günlük canlı tutma isteği (ücretsiz Supabase projesi 7 gün istek gelmezse duraklatılır) ve
-# Pazar günleri şifreli veritabanı yedeği (ücretsiz planda otomatik yedek yok).
+# her gün şifreli veritabanı yedeği (ücretsiz planda otomatik yedek yok).
 #
 # Depo herkese açık: yedek ŞİFRESİZ hiçbir zaman yüklenmez. Döküm, YEDEK_PAROLASI ile AES256 simetrik
 # olarak şifrelenir; parola yoksa iş durur. Geri yükleme: docs/yedek.md.
@@ -35,22 +35,12 @@ jobs:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       YEDEK_PAROLASI: ${{ secrets.YEDEK_PAROLASI }}
     steps:
-      - name: Bugün yedek günü mü
-        id: gun
-        run: |
-          if [ "$(date -u +%u)" = 7 ] || [ "${{ github.event_name }}" = workflow_dispatch ]; then
-            echo "al=1" >> "$GITHUB_OUTPUT"
-          else
-            echo "al=0" >> "$GITHUB_OUTPUT"
-          fi
       - name: Secret denetimi
-        if: steps.gun.outputs.al == '1'
         run: |
           if [ -z "$SUPABASE_DB_URL" ] || [ -z "$YEDEK_PAROLASI" ]; then
             echo "::error::SUPABASE_DB_URL ya da YEDEK_PAROLASI secret'ı tanımlı değil; şifresiz yedek alınmaz"; exit 1
           fi
       - name: Döküm al ve şifrele
-        if: steps.gun.outputs.al == '1'
         run: |
           set -euo pipefail
           # pg_dump sürümü sunucudan eski olamaz; Supabase'in sürümüne uygun imaj kullanılır.
@@ -62,7 +52,6 @@ jobs:
           sudo shred -u mentormap.dump   # döküm konteynerde root olarak yazıldı
           ls -l mentormap.dump.gpg
       - name: Şifreli yedeği yükle
-        if: steps.gun.outputs.al == '1'
         uses: actions/upload-artifact@v4
         with:
           name: mentormap-${{ github.run_id }}
