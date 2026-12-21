@@ -111,7 +111,7 @@ export function DetayFormu({ o, onKapat }: { o: Oturum; onKapat: () => void }) {
       <p className="rounded-xl bg-mavi px-3 py-2.5 text-xs text-mavi-koyu">
         {o.kaynak === "sablon"
           ? "Tarih, saat, konu ve eğitmen \"Programı düzenle\"den değiştirilir. Buradaki alanlar şablon gönderiminde korunur."
-          : "Tarih, saat, konu ve eğitmen program dosyasından gelir; değişiklik orada yapılır. Buradaki alanlar program güncellemesinde korunur."}
+          : "Bu programın tarih, saat, konu ve eğitmeni henüz yöneticinin Mentor Map Program tablosundan geliyor; değişiklik orada yapılır. Kurum program şablonundaki sekmesine dönem yazılıp gönderilince bunlar da buradan düzenlenebilir. Buradaki alanlar güncellemede korunur."}
       </p>
       <Alan etiket="Toplantı linki" htmlFor="f-link"
         ipucu={o.varsayilan_toplanti_linki ? `Boş bırakılırsa dönemin Zoom linki kullanılır: ${o.varsayilan_toplanti_linki}` : undefined}>
