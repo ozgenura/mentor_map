@@ -88,7 +88,7 @@ begin
     from (select * from public.push_kuyrugu k
            where k.gonderildi is null and public.q_acil_mi(k.acil, v_saat)
              and (k.olay is null or k.olay = 'ozet'
-                  or exists (select 1 from public.push_kuyrugu d                       -- kişinin değişiklikleri hazır
+                  or exists (select 1 from public.push_kuyrugu d
                               where d.kisi_id = k.kisi_id and d.gonderildi is null and d.olay is not null and d.olay <> 'ozet'
                              having max(d.olusturma) <= now() - interval '2 minutes'
                                  or min(d.olusturma) <= now() - interval '10 minutes'))
